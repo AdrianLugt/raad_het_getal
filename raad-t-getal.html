@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="UTF-8">
+<title>Raad het Getal</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(135deg, #1e3c72, #2a5298);
+    color: white;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 20px;
+    margin: 20px;
+}
+
+/* game box */
+.box {
+    background: rgba(0,0,0,0.3);
+    padding: 20px;
+    border-radius: 15px;
+    text-align: center;
+    flex: 1 1 300px;
+    min-width: 280px;
+}
+
+/* leaderboard */
+.leaderboard {
+    background: rgba(0,0,0,0.4);
+    padding: 15px;
+    border-radius: 15px;
+    width: 260px;
+    flex: 0 0 260px;
+}
+
+select, input, button {
+    padding: 10px;
+    margin: 5px;
+    border-radius: 8px;
+    border: none;
+    font-size: 14px;
+}
+
+.flash {
+    box-shadow: inset 0 0 80px red;
+    transition: box-shadow 0.6s ease;
+}
+
+table {
+    width: 100%;
+    border-collapse: collapse;
+}
+
+td, th {
+    border: 1px solid white;
+    padding: 5px;
+    font-size: 14px;
+    text-align: center;
+}
+
+.gold {
+    background: gold;
+    color: black;
+    animation: shine 2s infinite alternate;
+}
+.silver {
+    background: silver;
+    color: black;
+    animation: shine 2s infinite alternate;
+}
+.bronze {
+    background: #cd7f32;
+    color: black;
+    animation: shine 2s infinite alternate;
+}
+
+@keyframes shine {
+    0% { box-shadow: 0 0 5px white; }
+    50% { box-shadow: 0 0 15px white; }
+    100% { box-shadow: 0 0 5px white; }
+}
+
+/* confetti */
+.confetti {
+    position: fixed;
+    width: 10px;
+    height: 10px;
+    top: -10px;
+    animation: fall 2s linear forwards;
+    z-index: 9999;
+}
+
+@keyframes fall {
+    to { transform: translateY(100vh) rotate(720deg); }
+}
+
+@media (max-width: 700px) {
+    body { flex-direction: column; align-items: center; }
+    .leaderboard { width: 90%; }
+}
+</style>
+</head>
+<body>
+
+<div class="box">
+<h2>🎮 Raad het Getal</h2>
+
+<select id="moeilijkheid">
+    <option value="50" class="easy">🟢 Makkelijk (0-50)</option>
+    <option value="100" class="normal" selected>🟡 Normaal (0-100)</option>
+    <option value="500" class="hard">🟠 Moeilijk (0-500)</option>
+    <option value="1000" class="hardcore">🔴 Hardcore (0-1000)</option>
+    <option value="10000" class="impossible">⚫ Impossible (0-10000)</option>
+</select>
+
+<select id="style">
+    <option value="normal">🟢 Normal</option>
+    <option value="timed">⏱️ Timed</option>
+    <option value="survival">💀 Survival</option>
+    <option value="temperature">🌡️ Temperature</option>
+</select>
+
+<br>
+
+<input type="number" id="gok" placeholder="Jouw gok">
+<button onclick="checkGok()">Gok</button>
+<button onclick="restart()">Restart</button>
+
+<p id="bericht"></p>
+<p id="pogingen"></p>
+
+<div id="naamInput" style="display:none;">
+    <input type="text" id="naam" placeholder="Jouw naam">
+    <button onclick="opslaanScore()">Opslaan</button>
+</div>
+
+<div id="tabel"></div>
+</div>
+
+<div class="leaderboard">
+<h3>🏆 Top 10</h3>
+<div id="scores"></div>
+</div>
+
+<script>
+let nummer, pogingen, maxGetal, geschiedenis, style;
+
+function key() {
+    return document.getElementById("moeilijkheid").value + "_" +
+           document.getElementById("style").value;
+}
+
+function startSpel() {
+    maxGetal = parseInt(document.getElementById("moeilijkheid").value);
+    style = document.getElementById("style").value;
+
+    nummer = Math.floor(Math.random() * maxGetal) + 1;
+    pogingen = 0;
+    geschiedenis = [];
+
+    document.getElementById("bericht").innerHTML = "";
+    document.getElementById("pogingen").innerHTML = "";
+    document.getElementById("tabel").innerHTML = "";
+    document.getElementById("naamInput").style.display = "none";
+    document.getElementById("gok").value = "";
+    document.getElementById("gok").focus();
+
+    laadScores();
+}
+
+function confetti(amount = 50) {
+    for (let i=0; i<amount; i++){
+        let el = document.createElement("div");
+        el.className = "confetti";
+        el.style.left = Math.random()*100 + "vw";
+        el.style.backgroundColor = ["red","yellow","blue","green","pink","orange","purple"][Math.floor(Math.random()*7)];
+        el.style.animationDuration = (Math.random()*2+1)+"s";
+        document.body.appendChild(el);
+        setTimeout(()=>el.remove(), 2500);
+    }
+}
+
+function temperatuurHint(gok) {
+    let diff = Math.abs(nummer - gok);
+    if(diff === 0) return "";
+    if(diff <=5) return "🔥 Heel warm!";
+    if(diff <=15) return "🌡️ Warm";
+    if(diff <=50) return "❄️ Koud";
+    return "🥶 Heel koud!";
+}
+
+function checkGok() {
+    let gok = Number(document.getElementById("gok").value);
+    if(!gok) return;
+
+    pogingen++;
+    geschiedenis.push(gok);
+
+    let tekst = "";
+    if(style==="temperature"){
+        tekst = temperatuurHint(gok);
+    } else {
+        tekst = gok < nummer ? "📉 Te laag!" : "📈 Te hoog!";
+    }
+
+    if(gok===nummer){
+        document.getElementById("bericht").innerHTML = "🎉 Goed geraden!";
+        document.getElementById("pogingen").innerHTML = "Pogingen: "+pogingen;
+        toonTabel();
+        document.getElementById("naamInput").style.display = "block";
+
+        // speciale confetti bij top 3
+        let scores = JSON.parse(localStorage.getItem(key()))||[];
+        let isTop3 = scores.length<3 || pogingen < scores[2]?.pogingen;
+        let isTop1 = scores.length===0 || pogingen < scores[0]?.pogingen;
+        if(isTop1) confetti(150);
+        else if(isTop3) confetti(100);
+        else confetti(50);
+        return;
+    }
+
+    document.getElementById("bericht").innerHTML = tekst;
+    document.body.classList.add("flash");
+    setTimeout(()=>document.body.classList.remove("flash"),600);
+
+    document.getElementById("gok").value = "";
+}
+
+function toonTabel(){
+    let html = "<table><tr><th>#</th><th>Gok</th></tr>";
+    geschiedenis.forEach((g,i)=>{ html += `<tr><td>${i+1}</td><td>${g}</td></tr>` });
+    html += "</table>";
+    document.getElementById("tabel").innerHTML = html;
+}
+
+function opslaanScore(){
+    let naam = document.getElementById("naam").value || "Anoniem";
+    let scores = JSON.parse(localStorage.getItem(key()))||[];
+    scores.push({naam, pogingen});
+    scores.sort((a,b)=>a.pogingen-b.pogingen);
+    scores = scores.slice(0,10);
+    localStorage.setItem(key(), JSON.stringify(scores));
+    document.getElementById("naamInput").style.display = "none";
+    laadScores();
+}
+
+function laadScores(){
+    let scores = JSON.parse(localStorage.getItem(key()))||[];
+    let html = "<table><tr><th>#</th><th>Naam</th><th>Pog</th></tr>";
+    scores.forEach((s,i)=>{
+        let cls="";
+        if(i===0) cls="gold";
+        else if(i===1) cls="silver";
+        else if(i===2) cls="bronze";
+        html += `<tr class="${cls}"><td>${i+1}</td><td>${s.naam}</td><td>${s.pogingen}</td></tr>`;
+    });
+    html += "</table>";
+    document.getElementById("scores").innerHTML = html;
+}
+
+function restart(){ startSpel(); }
+
+document.getElementById("gok").addEventListener("keydown", e=>{
+    if(e.key==="Enter") checkGok();
+});
+
+startSpel();
+</script>
+
+</body>
+</html>
